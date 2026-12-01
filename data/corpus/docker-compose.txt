@@ -1,0 +1,144 @@
+services:
+  postgres:
+    build: ./db
+    container_name: rag-postgres
+    environment:
+      POSTGRES_DB: rag_research
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+    ports:
+      - "35432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./db/init-pgvector.sql:/docker-entrypoint-initdb.d/init-pgvector.sql
+    networks:
+      - rag-network
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+    restart: unless-stopped
+    command: ["postgres", "-c", "shared_preload_libraries=vchord,vchord_bm25,vector,pg_tokenizer", "-c", "search_path=\"$user\", public, bm25_catalog, tokenizer_catalog"]
+
+  ollama:
+    image: ollama/ollama:latest
+    container_name: ollama
+    ports:
+      - "11434:11434"
+    volumes:
+      - ollama_data:/root/.ollama
+      - ./ollama/entrypoint.sh:/entrypoint.sh
+    env_file:
+      - ./ollama/.env
+    environment:
+      # Comma-separated list of models to download on startup
+      # You can override this in ./ollama/.env or set it here
+      - OLLAMA_MODELS=${OLLAMA_MODELS:-nomic-embed-text:latest,embeddinggemma:latest}
+    entrypoint: ["/bin/bash", "/entrypoint.sh"]
+    healthcheck:
+      test:
+        [
+          "CMD-SHELL",
+          "test -f /tmp/ollama_ready && bash -c '</dev/tcp/localhost/11434'"
+        ]
+      interval: 10s
+      timeout: 10s
+      retries: 100
+      start_period: 10s
+    networks:
+      - rag-network
+    restart: unless-stopped
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - capabilities: ["gpu"]
+
+  litellm-proxy:
+    image: ghcr.io/berriai/litellm:main-v1.77.5-stable
+    container_name: litellm-proxy
+    ports:
+      - '4000:4000'
+    env_file:
+      - ./litellm/.env
+    volumes:
+      - ./litellm/litellm_config.yaml:/app/config.yaml
+      - ./litellm/entrypoint.sh:/entrypoint.sh
+    command: ['--config', '/app/config.yaml']
+    networks:
+      - rag-network
+    depends_on:
+      postgres:
+        condition: service_healthy
+      ollama:
+        condition: service_healthy
+    healthcheck:
+      test:
+        - "CMD-SHELL"
+        - "python -c \"import requests; exit() if requests.get('http://localhost:4000/health/readiness').status_code == 200 else exit(1)\""
+
+      interval: 20s
+      timeout: 10s
+      retries: 5
+      start_period: 30s
+    restart: unless-stopped
+
+  backend:
+    build: ./backend
+    container_name: rag-backend
+    ports:
+      - "8000:8000"
+    environment:
+      DATABASE_HOST: postgres
+      DATABASE_PORT: 5432
+      DATABASE_USER: postgres
+      DATABASE_PASSWORD: postgres
+      DATABASE_NAME: rag_research
+      LITELLM_API_URL: http://litellm-proxy:4000
+      ENVIRONMENT: production
+      DEBUG: "false"
+    networks:
+      - rag-network
+    depends_on:
+      postgres:
+        condition: service_healthy
+      litellm-proxy:
+        condition: service_healthy
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "curl", "http://localhost:8000/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 10s
+
+  frontend:
+    build: ./frontend
+    container_name: rag-frontend
+    ports:
+      - "3000:3000"
+    environment:
+      NODE_ENV: production
+      NEXT_PUBLIC_API_URL: http://backend:8000
+    networks:
+      - rag-network
+    depends_on:
+      backend:
+        condition: service_healthy
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "node", "-e", "require('http').get('http://localhost:3000', (r) => {process.exit(r.statusCode === 200 ? 0 : 1)})"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 40s
+
+networks:
+  rag-network:
+    driver: bridge
+
+volumes:
+  postgres_data:
+  ollama_data:
+  backend_data:

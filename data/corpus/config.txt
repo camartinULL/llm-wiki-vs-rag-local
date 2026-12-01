@@ -1,0 +1,51 @@
+"""
+Application configuration settings.
+"""
+
+from typing import List
+
+from pydantic_settings import BaseSettings
+
+
+class Settings(BaseSettings):
+    """Application settings."""
+
+    PROJECT_NAME: str = "R-justicia API"
+    VERSION: str = "1.0.0"
+    DESCRIPTION: str = "A FastAPI application for R-justicia"
+    API_V1_STR: str = "/api/v1"
+
+    # CORS settings
+    BACKEND_CORS_ORIGINS: List[str] = ["http://localhost:3000", "http://localhost:8080"]
+
+    # Database settings
+    DATABASE_HOST: str = "localhost"
+    DATABASE_PORT: int = 35432
+    DATABASE_USER: str = "postgres"
+    DATABASE_PASSWORD: str = "postgres"
+    DATABASE_NAME: str = "rag_research"
+
+    # Security settings
+    LITELLM_API_KEY: str = "sk-1234567890"
+    LITELLM_API_URL: str = "http://localhost:4000"
+
+    # Hybrid search WRRF settings
+    WRRF_CONSTANT: int = 60
+    WRRF_TEXT_WEIGHT: float = 0.5
+    WRRF_SIMILARITY_WEIGHT: float = 0.5
+
+    # Environment
+    ENVIRONMENT: str = "development"
+    DEBUG: bool = True
+
+    class Config:
+        env_file = ".env"
+        case_sensitive = True
+
+
+settings = Settings()
+
+
+def get_settings():
+    """Get the settings."""
+    return settings

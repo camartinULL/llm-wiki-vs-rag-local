@@ -1,0 +1,29 @@
+{
+  "_comment": "Models evaluated in the article. wiki_model: Ollama tag used by the LLM-Wiki agent. rag_model: Open WebUI custom model (system prompt + knowledge collection). no_tools: run the wiki agent in text-tool mode.",
+  "models": [
+    {
+      "name": "Qwen 2.5 14B",
+      "wiki_model": "qwen2.5:14b",
+      "rag_model": "qwen2514b-rjusticia",
+      "no_tools": false
+    },
+    {
+      "name": "Qwen 2.5 7B",
+      "wiki_model": "qwen2.5:7b",
+      "rag_model": "qwen257b-rjusticia",
+      "no_tools": false
+    },
+    {
+      "name": "Llama 3.1 8B",
+      "wiki_model": "llama3.1:8b",
+      "rag_model": "llama318b-rjusticia",
+      "no_tools": false
+    },
+    {
+      "name": "Mistral 7B",
+      "wiki_model": "mistral:7b",
+      "rag_model": "mistral7b-rjusticia",
+      "no_tools": true
+    }
+  ]
+}

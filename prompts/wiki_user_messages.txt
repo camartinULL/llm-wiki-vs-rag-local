@@ -1,0 +1,28 @@
+# Extracted from src/llm_wiki_agent.py. User messages sent by the LLM-Wiki agent.
+
+## Ingestion (one message per corpus file)
+Ingesta el siguiente documento del corpus.
+Nombre del fichero: {rel_path}
+
+```
+{content}
+```
+
+Crea o actualiza las entradas wiki correspondientes y actualiza INDEX.md.
+
+## Single-document ingestion (--ingest-one, H5)
+Ingesta este nuevo documento en la wiki existente.
+Nombre: {file_name}
+
+```
+{content}
+```
+
+Actualiza o crea las entradas wiki necesarias y añade el enlace en INDEX.md.
+
+## Query (one independent conversation per question)
+[{ID}] {question}
+
+## Text mode: tool results are returned as a user message
+TOOL_RESULT: {tool_name}
+{result}

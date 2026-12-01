@@ -1,0 +1,399 @@
+from collections import defaultdict
+from functools import lru_cache
+from typing import Any, Dict, List
+
+import psycopg
+import requests
+
+from app.api.v1.models.search import (
+    DocumentType,
+    SearchQuery,
+    SearchType,
+)
+from app.api.v1.query_templates.search import QUERY_TEMPLATES
+from app.api.v1.services.distance_functions import get_distance_function_info
+from app.core.config import Settings, settings
+from app.core.logging import get_logger
+from app.core.rate_limiter import ModelRateLimiter
+
+logger = get_logger(__name__)
+
+_rate_limiters: Dict[str, ModelRateLimiter] = {}
+
+
+def _get_rate_limiter(model_name: str, settings: Settings) -> ModelRateLimiter:
+    if model_name not in _rate_limiters:
+        _rate_limiters[model_name] = ModelRateLimiter(
+            base_url=settings.LITELLM_API_URL,
+            api_key=settings.LITELLM_API_KEY,
+            model_name=model_name,
+        )
+    return _rate_limiters[model_name]
+
+
+DEFAULT_TOKENIZER_MODEL = "bert"
+DEFAULT_OPERATOR = "<=>"
+
+
+@lru_cache(maxsize=1)
+def get_application_control_data(connection: psycopg.Connection):
+    with connection.cursor() as cursor:
+        cursor.execute(QUERY_TEMPLATES["GET_APPLICATION_CONTROL_DATA"].substitute())
+        application_control_data = cursor.fetchone()
+        return application_control_data
+
+
+def get_embedding(query: str, settings: Settings, model_name: str):
+
+    _get_rate_limiter(model_name, settings).wait(query)
+
+    headers = {"x-litellm-api-key": settings.LITELLM_API_KEY}
+
+    response = requests.post(
+        settings.LITELLM_API_URL + "/embeddings",
+        timeout=30,
+        json={"model": model_name, "input": query},
+        headers=headers,
+    )
+    if response.status_code != 200:
+        raise ValueError("Failed to get embedding")
+    embedding = response.json()["data"][0]["embedding"]
+    return embedding
+
+
+def search_documents(
+    connection: psycopg.Connection, search_query: SearchQuery, settings: Settings
+):
+    """
+    Search documents based on the specified search type.
+
+    Args:
+        connection: Database connection
+        search_query: Search query parameters
+        settings: Application settings
+
+    Returns:
+        List of documents matching the search criteria
+    """
+    application_control_data = get_application_control_data(connection)
+    model_name = application_control_data["model_name"]
+    table_name = application_control_data["table_name"]
+
+    # Build document type filter
+    doc_type_filter = _build_document_type_filter(search_query.document_type)
+
+    # Route to appropriate search method based on search type
+    if search_query.search_type == SearchType.TEXT:
+        # TEXT search doesn't need embedding or distance calculation
+        return _search_text(connection, search_query, table_name, doc_type_filter)
+
+    # For SIMILARITY and BOTH, we need embedding and distance function
+    embedding = get_embedding(search_query.query, settings, model_name)
+    distance_function_data = get_distance_function_info(search_query.distance_function)
+
+    if search_query.search_type == SearchType.SIMILARITY:
+        return _search_similarity(
+            connection,
+            search_query,
+            embedding,
+            distance_function_data,
+            table_name,
+            doc_type_filter,
+        )
+    elif search_query.search_type == SearchType.BOTH:
+        return _search_hybrid(
+            connection,
+            search_query,
+            embedding,
+            distance_function_data,
+            table_name,
+            doc_type_filter,
+        )
+    else:
+        raise ValueError(f"Invalid search type: {search_query.search_type}")
+
+
+def _build_document_type_filter(document_type: DocumentType) -> str:
+    """Build WHERE clause filter for document type."""
+    if document_type == DocumentType.SENTENCIA:
+        return " AND t.document_type = 'SENTENCIA'"
+    elif document_type == DocumentType.LEY:
+        return " AND t.document_type = 'LEY'"
+    elif document_type == DocumentType.AUTO:
+        return " AND t.document_type = 'AUTO'"
+    elif document_type == DocumentType.ALL:
+        return ""
+    else:
+        raise ValueError(f"Invalid document type: {document_type}")
+
+
+def _search_text(
+    connection: psycopg.Connection,
+    search_query: SearchQuery,
+    table_name: str,
+    doc_type_filter: str,
+) -> List[Dict[str, Any]]:
+    """
+    Perform text-based search using BM25 only.
+
+    Args:
+        connection: Database connection
+        search_query: Search query parameters
+        table_name: Name of the table to search
+        doc_type_filter: Document type filter clause
+
+    Returns:
+        List of documents sorted by BM25 score (similarity distance will be NULL)
+    """
+    where_clause = "WHERE 1=1"
+
+    # Add BM25 score filter if specified
+    if search_query.score is not None:
+        where_clause += f" AND t.embedding_bm25 <&> to_bm25query('documents_embedding_bm25_idx', tokenize(%(query)s, '{DEFAULT_TOKENIZER_MODEL}')) <= %(score)s"
+
+    where_clause += doc_type_filter
+
+    sql_query = QUERY_TEMPLATES["GET_DOCUMENTS_TEXT"].substitute(
+        {
+            "table_name": table_name,
+            "where_clause": where_clause,
+            "tokenizer_model": DEFAULT_TOKENIZER_MODEL,
+        }
+    )
+
+    logger.info(f"TEXT Search SQL: {sql_query}")
+
+    with connection.cursor() as cursor:
+        cursor.execute(
+            sql_query,
+            {
+                "query": search_query.query,
+                "score": search_query.score,
+            },
+        )
+        documents = cursor.fetchall()
+        return documents if documents is not None else []
+
+
+def _search_similarity(
+    connection: psycopg.Connection,
+    search_query: SearchQuery,
+    embedding: List[float],
+    distance_function_data: Any,
+    table_name: str,
+    doc_type_filter: str,
+) -> List[Dict[str, Any]]:
+    """
+    Perform similarity-based search using vector distance.
+
+    Args:
+        connection: Database connection
+        search_query: Search query parameters
+        embedding: Query embedding vector
+        distance_function_data: Distance function information
+        table_name: Name of the table to search
+        doc_type_filter: Document type filter clause
+
+    Returns:
+        List of documents sorted by similarity distance (both BM25 and distance scores included)
+    """
+    where_clause = "WHERE 1=1"
+
+    # Add distance threshold filter if specified
+    if search_query.threshold is not None:
+        where_clause += f" AND t.embedding {distance_function_data.operator} %(embedding)s::vector < %(threshold)s"
+
+    where_clause += doc_type_filter
+
+    sql_query = QUERY_TEMPLATES["GET_DOCUMENTS_WITH_BOTH_SCORES"].substitute(
+        {
+            "table_name": table_name,
+            "where_clause": where_clause,
+            "distance_function": distance_function_data.distance_function_enum.value,
+            "distance_operator": distance_function_data.operator,
+            "order_by": "distance",
+            "order_direction": (
+                "ASC" if distance_function_data.lower_is_better else "DESC"
+            ),
+            "tokenizer_model": DEFAULT_TOKENIZER_MODEL,
+        }
+    )
+
+    logger.info(f"SIMILARITY Search SQL: {sql_query}")
+    logger.info(
+        f"SIMILARITY Search Parameters: {embedding}, {search_query.threshold}, {search_query.query}"
+    )
+
+    with connection.cursor() as cursor:
+        cursor.execute(
+            sql_query,
+            {
+                "embedding": embedding,
+                "threshold": search_query.threshold,
+                "query": search_query.query,
+            },
+        )
+        documents = cursor.fetchall()
+        return documents if documents is not None else []
+
+
+def _search_hybrid(
+    connection: psycopg.Connection,
+    search_query: SearchQuery,
+    embedding: List[float],
+    distance_function_data: Any,
+    table_name: str,
+    doc_type_filter: str,
+) -> List[Dict[str, Any]]:
+    """
+    Perform hybrid search using Weighted Reciprocal Rank Fusion (WRRF).
+
+    This method:
+    1. Runs text search (BM25) and similarity search independently
+    2. Assigns ranks to each result set
+    3. Combines results using WRRF formula: score = weight / (rank + c)
+    4. Returns deduplicated results sorted by combined score
+
+    References:
+    - RRF Paper: https://cormack.uwaterloo.ca/cormacksigir09-rrf.pdf
+
+    Args:
+        connection: Database connection
+        search_query: Search query parameters
+        embedding: Query embedding vector
+        distance_function_data: Distance function information
+        table_name: Name of the table to search
+        doc_type_filter: Document type filter clause
+
+    Returns:
+        List of documents sorted by WRRF score, with both BM25 and distance scores
+    """
+    # For hybrid search, we need both queries to return both scores
+    # We run two queries with the same template but different ORDER BY
+
+    # Query 1: Ranked by BM25 score
+    text_results = _search_hybrid_text(
+        connection,
+        search_query,
+        embedding,
+        distance_function_data,
+        table_name,
+        doc_type_filter,
+    )
+
+    # Query 2: Ranked by distance
+    similarity_results = _search_similarity(
+        connection,
+        search_query,
+        embedding,
+        distance_function_data,
+        table_name,
+        doc_type_filter,
+    )
+
+    # Calculate WRRF scores
+    rrf_scores: Dict[int, float] = defaultdict(float)
+
+    # Process text search results (ranked by BM25)
+    for rank, doc in enumerate(text_results, start=1):
+        doc_id = doc["id"]
+        rrf_scores[doc_id] += settings.WRRF_TEXT_WEIGHT / (
+            rank + settings.WRRF_CONSTANT
+        )
+
+    # Process similarity search results (ranked by distance)
+    for rank, doc in enumerate(similarity_results, start=1):
+        doc_id = doc["id"]
+        rrf_scores[doc_id] += settings.WRRF_SIMILARITY_WEIGHT / (
+            rank + settings.WRRF_CONSTANT
+        )
+
+    # Combine and deduplicate results
+    # Since both queries now return both scores, we just need to deduplicate by ID
+    all_docs_dict: Dict[int, Dict[str, Any]] = {}
+
+    # Merge the two result sets and deduplicate by ID. Do a set intersection
+    merged_set = {doc["id"] for doc in text_results} & {
+        doc["id"] for doc in similarity_results
+    }
+
+    # Add all documents from both result sets (preferring text_results for base data)
+    for doc in text_results:
+        if doc["id"] in merged_set:
+            all_docs_dict[doc["id"]] = dict(doc)
+
+    # Sort by WRRF score (descending)
+    sorted_docs = sorted(
+        all_docs_dict.values(), key=lambda doc: rrf_scores[doc["id"]], reverse=True
+    )
+
+    # Add WRRF score to results for transparency
+    for doc in sorted_docs:
+        doc["wrrf_score"] = rrf_scores[doc["id"]]
+
+    logger.info(
+        f"HYBRID Search: Text results={len(text_results)}, Similarity results={len(similarity_results)}, Combined={len(sorted_docs)}"
+    )
+
+    return sorted_docs
+
+
+def _search_hybrid_text(
+    connection: psycopg.Connection,
+    search_query: SearchQuery,
+    embedding: List[float],
+    distance_function_data: Any,
+    table_name: str,
+    doc_type_filter: str,
+) -> List[Dict[str, Any]]:
+    """
+    Perform text search for hybrid mode (with both BM25 and distance scores).
+    This is similar to _search_similarity but orders by BM25 score instead.
+
+    Args:
+        connection: Database connection
+        search_query: Search query parameters
+        embedding: Query embedding vector
+        distance_function_data: Distance function information
+        table_name: Name of the table to search
+        doc_type_filter: Document type filter clause
+
+    Returns:
+        List of documents sorted by BM25 score (both scores included)
+    """
+    where_clause = "WHERE 1=1"
+
+    # Add BM25 score filter if specified
+    if search_query.score is not None:
+        where_clause += f" AND t.embedding_bm25 <&> to_bm25query('documents_embedding_bm25_idx', tokenize(%(query)s, '{DEFAULT_TOKENIZER_MODEL}')) <= %(score)s"
+
+    where_clause += doc_type_filter
+
+    sql_query = QUERY_TEMPLATES["GET_DOCUMENTS_WITH_BOTH_SCORES"].substitute(
+        {
+            "table_name": table_name,
+            "where_clause": where_clause,
+            "distance_function": distance_function_data.distance_function_enum.value,
+            "distance_operator": distance_function_data.operator,
+            "order_by": "bm25_score",
+            "order_direction": "ASC",
+            "tokenizer_model": DEFAULT_TOKENIZER_MODEL,
+        }
+    )
+
+    logger.info(f"HYBRID TEXT Search SQL: {sql_query}")
+    logger.info(
+        f"HYBRID TEXT Search Parameters: {embedding}, {search_query.query}, {search_query.score}"
+    )
+
+    with connection.cursor() as cursor:
+        cursor.execute(
+            sql_query,
+            {
+                "embedding": embedding,
+                "query": search_query.query,
+                "score": search_query.score,
+            },
+        )
+        documents = cursor.fetchall()
+        return documents if documents is not None else []

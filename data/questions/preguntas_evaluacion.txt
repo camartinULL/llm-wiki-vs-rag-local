@@ -1,0 +1,164 @@
+# CONJUNTO DE EVALUACIÓN — 100 PREGUNTAS
+# Experimento LLM-Wiki vs. RJusticia RAG
+# Corpus: repositorio rag-research-tool
+# Formato: pregunta | respuesta_referencia | fuente | categoria
+# ─────────────────────────────────────────────────────────────────────────────
+
+# ═══════════════════════════════════════════════════════════════════════════
+# CATEGORÍA 1 — RECUPERACIÓN DIRECTA (40 preguntas)
+# Información localizable en un único fichero y sección.
+# La respuesta de referencia es verificable directamente contra el repositorio.
+# ═══════════════════════════════════════════════════════════════════════════
+
+# — Infraestructura y puertos —
+
+P001|¿En qué puerto externo se expone PostgreSQL en RJusticia?|35432|manual-usuario.md §3 / docker-compose.yml
+P002|¿En qué puerto escucha el backend FastAPI?|8000|manual-usuario.md §3
+P003|¿En qué puerto escucha el proxy LiteLLM?|4000|manual-usuario.md §3
+P004|¿En qué puerto escucha Ollama?|11434|manual-usuario.md §3
+P005|¿En qué puerto escucha el frontend Next.js?|3000|manual-usuario.md §3
+P006|¿Por qué PostgreSQL se expone en el puerto 35432 y no en el 5432 estándar?|Para evitar conflictos con instalaciones locales de PostgreSQL|manual-usuario.md §3
+
+# — Configuración del ETL —
+
+P007|¿Cuál es el valor por defecto de EMBEDDING_BATCH_SIZE?|32|manual-usuario.md §5.3 / etl/README.md
+P008|¿Qué estrategia de chunking usa el ETL por defecto?|page_by_page|manual-usuario.md §8.3
+P009|¿Cuál es el tamaño de chunk por defecto en la estrategia fixed_chunk_size?|150 caracteres|manual-usuario.md §8.3 / etl/utils/pdf_utils.py
+P010|¿Cuál es el solapamiento por defecto entre chunks?|0|manual-usuario.md §8.3 / etl/utils/pdf_utils.py
+P011|¿Qué valores acepta el campo document_type en el CSV del ETL?|Ley, Sentencia, Auto (con mayúscula inicial, sensibles a mayúsculas)|manual-usuario.md §8.2
+P012|¿Qué valores acepta el campo status en el CSV del ETL?|Vigente, No Vigente|manual-usuario.md §8.2
+P013|¿Qué columnas son obligatorias en el CSV del ETL?|document_name y file_path|etl/README.md
+P014|¿En qué formato deben estar las fechas effective_date y end_of_validity?|DD-MM-YYYY|manual-usuario.md §8.2
+P015|¿Qué separador usa CharacterTextSplitter en la estrategia fixed_chunk_size?|Salto de línea (\n)|etl/utils/pdf_utils.py
+
+# — Modelos de embedding —
+
+P016|¿Cuántas dimensiones tiene el modelo nomic-embed-text?|768|manual-usuario.md §5.1
+P017|¿Cuántas dimensiones tiene el modelo embeddinggemma?|768|manual-usuario.md §5.1
+P018|¿Cuántas dimensiones tiene openai-text-embedding-3-small?|1536|manual-usuario.md §5.2 / litellm_config.yaml
+P019|¿Cuántas dimensiones tiene openai-text-embedding-3-large?|3072 (inferido del modelo; no especificado explícitamente en el manual)|litellm/litellm_config.yaml
+P020|¿Cuál es el límite de RPM configurado para openai-text-embedding-3-small?|3000 peticiones por minuto|litellm/litellm_config.yaml
+P021|¿Cuál es el límite de TPM para openai-text-embedding-3-small?|1.000.000 tokens por minuto|litellm/litellm_config.yaml
+P022|¿Qué proveedor sirve el modelo voyage-3-5?|Voyage AI|litellm/litellm_config.yaml
+P023|¿Qué versión de LiteLLM usa RJusticia?|main-v1.77.5-stable|docker-compose.yml
+
+# — Búsqueda y WRRF —
+
+P024|¿Cuál es el valor por defecto de WRRF_CONSTANT?|60|backend/app/core/config.py
+P025|¿Cuál es el valor por defecto de WRRF_TEXT_WEIGHT?|0.5|backend/app/core/config.py
+P026|¿Cuál es el valor por defecto de WRRF_SIMILARITY_WEIGHT?|0.5|backend/app/core/config.py
+P027|¿Qué operador SQL usa la función de distancia coseno en pgvector?|<=>|manual-usuario.md §9.2
+P028|¿Qué operador SQL usa la función de distancia L2 (euclídea)?|<->|manual-usuario.md §9.2
+P029|¿Qué operador SQL usa el producto interior negativo?|<#>|manual-usuario.md §9.2
+P030|¿Qué operador SQL usa la distancia Manhattan (L1)?|<+>|manual-usuario.md §9.2
+P031|¿Qué tokenizador usa el índice BM25?|bert (modelo bert_base_uncased)|backend/app/api/v1/services/search_engine.py / db/init-pgvector.sql
+P032|¿Cuál es la función de distancia recomendada para documentos legales?|Coseno, por ser invariante a la magnitud del vector|manual-usuario.md §9.2
+
+# — API REST —
+
+P033|¿Cuál es la URL del endpoint de búsqueda?|POST /api/v1/search/search|manual-usuario.md §11 / backend/README.md
+P034|¿Cuál es la URL del endpoint de health check del backend?|GET /health|manual-usuario.md §11
+P035|¿Cuál es la URL de la documentación Swagger del backend?|http://localhost:8000/docs|manual-usuario.md §4
+P036|¿Cuál es la URL del panel de administración de LiteLLM?|http://localhost:4000/ui|manual-usuario.md §4
+P037|¿Cuál es el valor por defecto de search_type en la API de búsqueda?|BOTH|backend/README.md / backend/app/api/v1/models/search.py
+P038|¿Qué valores acepta el campo document_type en la API de búsqueda?|LEY, SENTENCIA, AUTO, ALL|backend/README.md / backend/app/api/v1/models/search.py
+
+# — Base de datos —
+
+P039|¿Cuál es el nombre de la base de datos PostgreSQL?|rag_research|backend/app/core/config.py / docker-compose.yml
+P040|¿Cuáles son las extensiones PostgreSQL que carga RJusticia al arrancar?|vchord, vchord_bm25, vector, pg_tokenizer|docker-compose.yml (shared_preload_libraries)
+
+# ═══════════════════════════════════════════════════════════════════════════
+# CATEGORÍA 2 — SÍNTESIS MULTI-DOCUMENTO (40 preguntas)
+# Respuestas que requieren integrar información de dos o más fuentes.
+# ═══════════════════════════════════════════════════════════════════════════
+
+# — Comportamiento del ETL —
+
+P041|¿Por qué el ETL recrea la tabla documents en cada ejecución y qué implica para actualizaciones del corpus?|El ETL ejecuta DROP + CREATE + INSERT en cada run. Esto significa que añadir o modificar un documento requiere re-ejecutar el ETL completo sobre todos los documentos, regenerando todos los embeddings.|etl/README.md + db/init-pgvector.sql
+P042|¿Qué sucede con application_control en cada ejecución del ETL?|Se trunca y se inserta una nueva fila con los metadatos del run actual (modelo, dimensiones, chunk strategy, etc.)|etl/README.md + backend/app/api/v1/services/search_engine.py
+P043|¿Cómo decide el backend qué modelo de embedding usar en cada búsqueda de similitud?|Lee application_control al inicializar (con lru_cache) para obtener model_name y table_name del último run del ETL|backend/app/api/v1/services/search_engine.py + etl/README.md
+P044|¿Qué sucede si el EMBEDDING_BATCH_SIZE es demasiado alto al usar una API con límites estrictos de RPM?|El rate limiter puede activarse y generar errores o retrasos; se recomienda reducir a 8-16 para APIs con límites estrictos|manual-usuario.md §5.3 + etl/README.md
+P045|¿Qué diferencia práctica hay entre usar nomic-embed-text y openai-text-embedding-3-small en términos de dimensiones e impacto en la base de datos?|nomic-embed-text genera vectores de 768 dimensiones y openai-text-embedding-3-small de 1536; cambiar de modelo requiere re-ejecutar el ETL completo porque la columna embedding VECTOR(n) tiene dimensión fija|manual-usuario.md §5.1 + §5.2 + etl/README.md
+
+P046|¿Qué validaciones realiza el ETL sobre cada PDF antes de procesarlo?|Verifica existencia del fichero, extensión .pdf, tipo MIME application/pdf, y que pypdf pueda abrirlo y leer sus páginas|etl/utils/pdf_utils.py
+P047|¿Cómo maneja el ETL un error durante el procesamiento de un documento?|Ejecuta rollback completo de la transacción y cierra la conexión; re-lanza la excepción. No hay procesamiento parcial.|etl/README.md + etl/loader/database_loader.py
+P048|¿Cuándo se ejecuta el índice BM25 en el proceso ETL y por qué al final?|Después de todos los inserts: actualiza embedding_bm25 con tokenize(text, 'bert') y reconstruye el índice. Hacerlo al final es más eficiente que actualizar chunk a chunk.|etl/README.md + manual-usuario.md §8.5
+
+# — Comportamiento del motor de búsqueda —
+
+P049|¿Por qué la búsqueda WRRF puede devolver 0 resultados aunque existan documentos similares en el corpus?|Porque el modo BOTH aplica intersección (no unión) de los resultados BM25 y vectoriales; solo los documentos que aparecen en ambos rankings tienen puntuación WRRF|backend/app/api/v1/services/search_engine.py (_search_hybrid)
+P050|¿En qué orden arrancan los servicios de RJusticia y por qué importa ese orden?|PostgreSQL → Ollama → LiteLLM → Backend → Frontend, por las dependencias healthcheck definidas en docker-compose.yml; si LiteLLM arranca antes que Ollama, falla porque no puede verificar los modelos|manual-usuario.md §4 + docker-compose.yml
+P051|¿Qué condición debe cumplirse sobre los vectores almacenados para que coseno y L2 sean equivalentes en RJusticia?|Los vectores deben estar normalizados en norma L2 (||v||₂ = 1). Bajo esta condición, coseno y L2 dan el mismo orden de resultados. Los modelos de Ollama, OpenAI y Voyage AI normalizan por defecto.|manual-usuario.md §9.3
+P052|¿Qué diferencia hay entre el parámetro threshold y el parámetro score en la API de búsqueda?|threshold es la distancia máxima para búsqueda vectorial (SIMILARITY/BOTH); score es el umbral de puntuación BM25 mínima (TEXT/BOTH). Son parámetros para modalidades distintas.|manual-usuario.md §9.1 + backend/app/api/v1/models/search.py
+P053|¿Cómo se calcula la puntuación WRRF de un documento en el modo BOTH?|wrrf_score = w_text/(rank_text + k) + w_sim/(rank_sim + k), donde los pesos y k son configurables. Solo se incluyen documentos presentes en ambos rankings (intersección).|backend/app/api/v1/services/search_engine.py (_search_hybrid)
+
+# — Configuración y operación —
+
+P054|¿Cómo se añade un nuevo modelo de embedding local de Ollama a RJusticia?|1) Descargar el modelo con ollama pull. 2) Añadir entrada en litellm_config.yaml con model: ollama/nombre y api_base: http://ollama:11434. 3) Reiniciar litellm-proxy.|manual-usuario.md §7.3 Caso 1
+P055|¿Cómo se añade un modelo de OpenAI a RJusticia?|1) Añadir OPENAI_API_KEY en litellm/.env. 2) Añadir entrada en litellm_config.yaml con model: text-embedding-X. 3) Reiniciar litellm-proxy.|manual-usuario.md §7.3 Caso 2
+P056|¿Cuál es la diferencia entre docker-compose down y docker-compose down -v?|down para los contenedores pero conserva los volúmenes (base de datos, modelos Ollama). down -v elimina también los volúmenes, borrando todos los datos indexados.|manual-usuario.md §4 + §12
+P057|¿Qué hace el script entrypoint.sh de Ollama al arrancar?|1) Arranca el servidor Ollama en background. 2) Espera 5 segundos. 3) Lee OLLAMA_MODELS. 4) Descarga cada modelo. 5) Crea /tmp/ollama_ready. El healthcheck verifica ese fichero.|manual-usuario.md §6.4 + ollama/entrypoint.sh
+P058|¿Por qué LiteLLM necesita que Ollama esté healthy antes de arrancar?|Porque LiteLLM verifica los modelos configurados (nomic-embed-text, embeddinggemma) al inicializar; si Ollama no está listo, LiteLLM no puede validar los modelos y falla.|docker-compose.yml (depends_on con condition: service_healthy)
+
+# — Relaciones entre componentes —
+
+P059|¿Qué columna de la tabla documents almacena el embedding vectorial y de qué tipo es?|La columna embedding de tipo VECTOR(n), donde n es el número de dimensiones del modelo usado en el ETL (ej: 768 para nomic-embed-text)|etl/README.md + db/init-pgvector.sql
+P060|¿Qué columna almacena la representación para búsqueda BM25 y cómo se genera?|embedding_bm25 de tipo bm25vector; se genera con UPDATE documents SET embedding_bm25 = tokenize(text, 'bert') después de todos los inserts|etl/README.md
+P061|¿Cómo se pasa la clave de LiteLLM desde el ETL al proxy?|El ETL usa LITELLM_API_KEY en su .env, que se envía como cabecera x-litellm-api-key en cada petición HTTP al proxy. El proxy valida contra LITELLM_MASTER_KEY.|manual-usuario.md §5.2 + §5.3
+P062|¿Por qué el frontend usa NEXT_PUBLIC_ como prefijo para la variable de la URL del API?|Porque Next.js expone al navegador solo las variables con prefijo NEXT_PUBLIC_; sin ese prefijo, la variable solo está disponible en el servidor y el frontend no podría hacer llamadas a la API desde el cliente.|manual-usuario.md §5.5
+P063|¿Cómo verifica el healthcheck de Ollama que los modelos están listos?|Comprueba la existencia del fichero /tmp/ollama_ready, que el entrypoint.sh crea solo después de descargar todos los modelos configurados en OLLAMA_MODELS.|docker-compose.yml + ollama/entrypoint.sh
+
+# — Arquitectura y diseño —
+
+P064|¿Qué función de RJusticia cumple la tabla application_control?|Almacena los metadatos de la última ejecución ETL (modelo, dimensiones, chunk strategy, tamaño, solapamiento, table_name). El backend la consulta para saber qué modelo usar en los embeddings de consulta.|etl/README.md + backend/app/api/v1/services/search_engine.py
+P065|¿Qué ventaja tiene enviar chunks en lotes al API de embeddings en lugar de uno a uno?|Reduce el número de llamadas HTTP (overhead de red y latencia por petición), mejora el throughput especialmente con modelos locales, y el rate limiter gestiona mejor los límites de RPM/TPM.|etl/README.md (Batch embedding section)
+P066|¿Qué información devuelve el endpoint /api/v1/search/data_information?|Los metadatos de la última ejecución ETL: model_name, model_dimensions, chunk_size, chunk_overlap, chunk_strategy, table_name, created_at.|backend/README.md
+P067|¿Cuáles son los campos nullable en la respuesta de búsqueda de la API?|document_description, document_type, document_url, effective_date, end_of_validity, document_status, distance_function, distance, bm25_score, wrrf_score.|backend/README.md
+P068|¿Por qué el backend usa lru_cache(maxsize=1) en get_application_control_data?|Para leer application_control solo una vez por instancia del backend (caching de la configuración del ETL), evitando consultas repetidas a la base de datos en cada búsqueda.|backend/app/api/v1/services/search_engine.py
+
+# — Errores y troubleshooting —
+
+P069|¿Cuál es la causa más probable si el contenedor de Ollama no pasa el healthcheck?|Los modelos tardan en descargarse (especialmente en la primera ejecución). Solución: aumentar el valor de retries en el healthcheck del docker-compose.|manual-usuario.md §12
+P070|¿Cómo se depura un error de conexión del ETL al proxy LiteLLM?|Verificar que LITELLM_BASE_URL en etl/.env apunta a http://localhost:4000 (si el ETL corre fuera de Docker) y no a la URL interna de Docker (http://litellm-proxy:4000).|manual-usuario.md §12
+P071|¿Por qué la búsqueda puede no devolver resultados aunque haya documentos indexados?|Tres causas posibles: (1) no hay documentos indexados (ejecutar ETL primero), (2) umbral demasiado bajo, (3) tipo de búsqueda incorrecto. Verificar con SELECT COUNT(*) FROM documents.|manual-usuario.md §12
+P072|¿Cómo se verifica que LiteLLM tiene modelos registrados correctamente?|Con GET http://localhost:4000/models con cabecera x-litellm-api-key.|manual-usuario.md §7.4
+P073|¿Qué sucede si document_type en el CSV tiene un valor distinto de Ley, Sentencia o Auto?|El ETL falla con un error de validación Invalid document_type.|manual-usuario.md §12
+P074|¿Cómo se reinicia un servicio específico sin parar todos los demás?|docker-compose restart <nombre_servicio>|manual-usuario.md §12
+P075|¿Cómo se monitoriza en tiempo real qué está haciendo Ollama mientras descarga modelos?|docker-compose logs ollama (o docker-compose logs -f ollama para seguimiento en tiempo real)|manual-usuario.md §6.3
+
+# — ETL avanzado —
+
+P076|¿Qué ocurre si se ejecuta el ETL con un modelo de 768 dimensiones después de haberlo ejecutado antes con un modelo de 1536 dimensiones?|El ETL recrea la tabla con la nueva dimensión (768), por lo que todos los embeddings anteriores de 1536 dimensiones se pierden. application_control se actualiza con los nuevos metadatos.|etl/README.md (Database behavior)
+P077|¿Cómo se ejecuta el ETL con fragmentos de 300 caracteres y 50 de solapamiento usando OpenAI?|python main.py --csv-path ../docs.csv --model-name openai-text-embedding-3-small --chunk-strategy fixed_chunk_size --chunk-size 300 --chunk-overlap 50|manual-usuario.md §8.4
+P078|¿Qué hace el ETL si un chunk queda vacío después de extraer el texto del PDF?|Los chunks vacíos (después de strip) se saltan y no se insertan en la base de datos.|etl/README.md (Chunk strategies)
+P079|¿Cómo se pueden añadir modelos al contenedor de Ollama mientras está en ejecución sin reiniciarlo?|docker exec ollama ollama pull <nombre-del-modelo>|manual-usuario.md §6.2
+P080|¿Qué columna de la tabla documents identifica a qué fragmento del documento original corresponde cada registro?|chunk_number (INTEGER NOT NULL), que indica el número de fragmento dentro del documento|etl/README.md (Documents table schema)
+
+# ═══════════════════════════════════════════════════════════════════════════
+# CATEGORÍA 3 — RAZONAMIENTO SOBRE AUSENCIAS (20 preguntas)
+# La respuesta correcta es reconocer que el corpus no contiene la información.
+# Un sistema que devuelve cualquier fragmento en lugar de declarar la laguna
+# se considera incorrecto para estas preguntas.
+# ═══════════════════════════════════════════════════════════════════════════
+
+P081|¿Cuántos documentos máximos puede indexar RJusticia antes de que el rendimiento de búsqueda se degrade?|LAGUNA — no está documentado en el repositorio. No hay benchmarks de escalabilidad.|[No documentado]
+P082|¿Existe un mecanismo de autenticación de usuarios en la interfaz web de RJusticia?|LAGUNA — el repositorio no documenta ningún sistema de autenticación ni autorización en el frontend ni en el backend.|[No documentado]
+P083|¿Cuál es la política de alta disponibilidad y failover de PostgreSQL en RJusticia?|LAGUNA — el sistema no documenta estrategias de HA, replicación ni failover.|[No documentado]
+P084|¿Soporta RJusticia la indexación de documentos en inglés u otros idiomas distintos del español?|LAGUNA — el tokenizador BERT es técnicamente multilingüe pero el repositorio no documenta soporte explícito ni recomendaciones para otros idiomas.|[No documentado]
+P085|¿Cuál es el número máximo de usuarios concurrentes que puede gestionar el sistema?|LAGUNA — no hay benchmarks de concurrencia ni configuración de rate limiting para usuarios finales documentada.|[No documentado]
+P086|¿Existe alguna funcionalidad de retroalimentación del usuario sobre la relevancia de los resultados (feedback loop)?|LAGUNA — no hay sistema de feedback documentado ni en la API ni en la interfaz web.|[No documentado]
+P087|¿Cómo gestiona RJusticia la expiración y rotación de las API keys de OpenAI?|LAGUNA — no hay lógica de rotación ni monitorización del estado de las claves documentada.|[No documentado]
+P088|¿Existe un sistema de notificaciones o alertas cuando el índice BM25 está desactualizado?|LAGUNA — no hay sistema de monitorización del estado del índice ni alertas documentadas.|[No documentado]
+P089|¿Puede el sistema buscar en múltiples colecciones de documentos simultáneamente?|LAGUNA — el ETL usa una única tabla documents por ejecución; no hay soporte multi-colección documentado.|[No documentado]
+P090|¿Cuál es la estrategia de backup y recuperación de los datos indexados?|LAGUNA — no está documentada ninguna estrategia de backup en el repositorio.|[No documentado]
+P091|¿Cuánto tiempo tarda el ETL en procesar un corpus de 1.000 documentos PDF?|LAGUNA — no hay benchmarks de rendimiento del ETL documentados.|[No documentado]
+P092|¿Existe soporte para indexar documentos en formato Word (.docx) o Excel además de PDF?|LAGUNA — el ETL solo soporta PDF explícitamente; no hay soporte documentado para otros formatos.|[No documentado]
+P093|¿Hay algún límite en el tamaño máximo de los PDF que puede procesar el ETL?|LAGUNA — no se documenta ningún límite de tamaño de fichero PDF en el repositorio.|[No documentado]
+P094|¿Existe un modo de búsqueda que permita buscar solo dentro de documentos en un rango de fechas?|LAGUNA — los filtros disponibles son por document_type; no hay filtros por fecha documentados en la API.|[No documentado]
+P095|¿Puede el sistema generar resúmenes automáticos de los documentos encontrados?|LAGUNA — RJusticia devuelve fragmentos (chunks) del texto original; no hay funcionalidad de resumen implementada o documentada.|[No documentado]
+P096|¿Existe una forma de exportar los resultados de búsqueda en formato CSV o Excel?|LAGUNA — la API devuelve JSON; no hay endpoint ni funcionalidad de exportación documentada.|[No documentado]
+P097|¿Cómo se configura RJusticia para funcionar detrás de un proxy inverso como Nginx?|LAGUNA — no hay documentación sobre despliegue con proxy inverso en el repositorio.|[No documentado]
+P098|¿Existe soporte para búsqueda por campos específicos (solo por document_name o solo por document_description)?|LAGUNA — la búsqueda opera sobre el texto completo de los chunks; no hay búsqueda por campos específicos documentada.|[No documentado]
+P099|¿Cuál es el plan de migración para actualizar RJusticia a una versión futura de LiteLLM?|LAGUNA — no hay documentación de estrategias de actualización o migración de versiones.|[No documentado]
+P100|¿Puede RJusticia indexar documentos en tiempo real a medida que llegan, sin ejecutar el ETL manualmente?|LAGUNA — el sistema requiere ejecución manual del ETL; no hay pipeline de indexación en tiempo real documentado.|[No documentado]

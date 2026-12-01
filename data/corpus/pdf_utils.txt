@@ -1,0 +1,84 @@
+"""PDF utilities."""
+import json
+import pypdf
+import os
+import mimetypes
+from langchain_text_splitters import CharacterTextSplitter
+
+
+class PdfController:
+    DEFAULT_CHUNK_SIZE = 150
+    DEFAULT_CHUNK_OVERLAP = 0
+    CHUNK_STRATEGY = ["page_by_page", "fixed_chunk_size"]
+
+    def __init__(self, file_path, chunk_strategy):
+        self.file_path = file_path
+        self.__validate_pdf_file()
+        self.chunk_strategy = chunk_strategy
+        if self.chunk_strategy not in self.CHUNK_STRATEGY:
+            raise ValueError(f"Invalid chunk strategy: {self.chunk_strategy}")
+
+    def chunk_text(self, chunk_size: int = DEFAULT_CHUNK_SIZE, chunk_overlap: int = DEFAULT_CHUNK_OVERLAP):
+        if self.chunk_strategy == "page_by_page":
+            return self.__extract_text_from_pdf_page_by_page()
+        elif self.chunk_strategy == "fixed_chunk_size":
+            return self.__extract_text_by_chunks(chunk_size, chunk_overlap)
+
+
+    def __validate_pdf_file(self):
+        """Validate that the file exists and is a PDF file."""
+        if not os.path.exists(self.file_path):
+            raise FileNotFoundError(f"File not found: {self.file_path}")
+        # Check file extension
+        if not self.file_path.lower().endswith('.pdf'):
+            raise ValueError(f"File must be a PDF: {self.file_path}")
+        # Check MIME type
+        mime_type, _ = mimetypes.guess_type(self.file_path)
+        if mime_type != 'application/pdf':
+            raise ValueError(f"File does not appear to be a PDF (MIME type: {mime_type}): {self.file_path}")
+        # Try to open with pypdf to validate it's a valid PDF
+        try:
+            with open(self.file_path, "rb") as file:
+                reader = pypdf.PdfReader(file)
+                len(reader.pages)
+        except Exception as e:
+            raise ValueError(f"File is not a valid PDF: {e}") from e
+
+
+    def __extract_text_from_pdf_page_by_page(self):
+        """Extract text from PDF file page by page and return a list of page texts."""
+        pages_text = []
+        with open(self.file_path, "rb") as file:
+            reader = pypdf.PdfReader(file)
+            for page_num, page in enumerate(reader.pages, 1):
+                try:
+                    page_text = page.extract_text()
+                    pages_text.append(page_text)
+                except Exception as e:
+                    print(f"  Warning: Could not extract text from page {page_num}: {e}")
+                    pages_text.append("")
+        return pages_text
+
+
+    def __extract_text_from_pdf(self):
+        """Legacy function - extract all text from PDF as a single string."""
+        with open(self.file_path, "rb") as file:
+            reader = pypdf.PdfReader(file)
+            text = ""
+            for page in reader.pages:
+                text += page.extract_text()
+            return [text]
+
+
+    def __extract_text_by_chunks(self, chunk_size: int, chunk_overlap: int):
+        """Extract text from PDF file by chunks."""
+        text = self.__extract_text_from_pdf()
+        fixed_size_splitter = CharacterTextSplitter(
+            separator="\n",
+            chunk_size=chunk_size,
+            chunk_overlap=chunk_overlap
+        )
+
+        # Split the text into fixed-size chunks
+        fixed_size_chunks = fixed_size_splitter.split_text(text[0])
+        return fixed_size_chunks

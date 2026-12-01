@@ -1,0 +1,100 @@
+P001|¿En qué puerto externo se expone PostgreSQL en RJusticia?
+P002|¿En qué puerto escucha el backend FastAPI?
+P003|¿En qué puerto escucha el proxy LiteLLM?
+P004|¿En qué puerto escucha Ollama?
+P005|¿En qué puerto escucha el frontend Next.js?
+P006|¿Por qué PostgreSQL se expone en el puerto 35432 y no en el 5432 estándar?
+P007|¿Cuál es el valor por defecto de EMBEDDING_BATCH_SIZE?
+P008|¿Qué estrategia de chunking usa el ETL por defecto?
+P009|¿Cuál es el tamaño de chunk por defecto en la estrategia fixed_chunk_size?
+P010|¿Cuál es el solapamiento por defecto entre chunks?
+P011|¿Qué valores acepta el campo document_type en el CSV del ETL?
+P012|¿Qué valores acepta el campo status en el CSV del ETL?
+P013|¿Qué columnas son obligatorias en el CSV del ETL?
+P014|¿En qué formato deben estar las fechas effective_date y end_of_validity?
+P015|¿Qué separador usa CharacterTextSplitter en la estrategia fixed_chunk_size?
+P016|¿Cuántas dimensiones tiene el modelo nomic-embed-text?
+P017|¿Cuántas dimensiones tiene el modelo embeddinggemma?
+P018|¿Cuántas dimensiones tiene openai-text-embedding-3-small?
+P019|¿Cuántas dimensiones tiene openai-text-embedding-3-large?
+P020|¿Cuál es el límite de RPM configurado para openai-text-embedding-3-small?
+P021|¿Cuál es el límite de TPM para openai-text-embedding-3-small?
+P022|¿Qué proveedor sirve el modelo voyage-3-5?
+P023|¿Qué versión de LiteLLM usa RJusticia?
+P024|¿Cuál es el valor por defecto de WRRF_CONSTANT?
+P025|¿Cuál es el valor por defecto de WRRF_TEXT_WEIGHT?
+P026|¿Cuál es el valor por defecto de WRRF_SIMILARITY_WEIGHT?
+P027|¿Qué operador SQL usa la función de distancia coseno en pgvector?
+P028|¿Qué operador SQL usa la función de distancia L2 (euclídea)?
+P029|¿Qué operador SQL usa el producto interior negativo?
+P030|¿Qué operador SQL usa la distancia Manhattan (L1)?
+P031|¿Qué tokenizador usa el índice BM25?
+P032|¿Cuál es la función de distancia recomendada para documentos legales?
+P033|¿Cuál es la URL del endpoint de búsqueda?
+P034|¿Cuál es la URL del endpoint de health check del backend?
+P035|¿Cuál es la URL de la documentación Swagger del backend?
+P036|¿Cuál es la URL del panel de administración de LiteLLM?
+P037|¿Cuál es el valor por defecto de search_type en la API de búsqueda?
+P038|¿Qué valores acepta el campo document_type en la API de búsqueda?
+P039|¿Cuál es el nombre de la base de datos PostgreSQL?
+P040|¿Cuáles son las extensiones PostgreSQL que carga RJusticia al arrancar?
+P041|¿Por qué el ETL recrea la tabla documents en cada ejecución y qué implica para actualizaciones del corpus?
+P042|¿Qué sucede con application_control en cada ejecución del ETL?
+P043|¿Cómo decide el backend qué modelo de embedding usar en cada búsqueda de similitud?
+P044|¿Qué sucede si el EMBEDDING_BATCH_SIZE es demasiado alto al usar una API con límites estrictos de RPM?
+P045|¿Qué diferencia práctica hay entre usar nomic-embed-text y openai-text-embedding-3-small en términos de dimensiones e impacto en la base de datos?
+P046|¿Qué validaciones realiza el ETL sobre cada PDF antes de procesarlo?
+P047|¿Cómo maneja el ETL un error durante el procesamiento de un documento?
+P048|¿Cuándo se ejecuta el índice BM25 en el proceso ETL y por qué al final?
+P049|¿Por qué la búsqueda WRRF puede devolver 0 resultados aunque existan documentos similares en el corpus?
+P050|¿En qué orden arrancan los servicios de RJusticia y por qué importa ese orden?
+P051|¿Qué condición debe cumplirse sobre los vectores almacenados para que coseno y L2 sean equivalentes en RJusticia?
+P052|¿Qué diferencia hay entre el parámetro threshold y el parámetro score en la API de búsqueda?
+P053|¿Cómo se calcula la puntuación WRRF de un documento en el modo BOTH?
+P054|¿Cómo se añade un nuevo modelo de embedding local de Ollama a RJusticia?
+P055|¿Cómo se añade un modelo de OpenAI a RJusticia?
+P056|¿Cuál es la diferencia entre docker-compose down y docker-compose down -v?
+P057|¿Qué hace el script entrypoint.sh de Ollama al arrancar?
+P058|¿Por qué LiteLLM necesita que Ollama esté healthy antes de arrancar?
+P059|¿Qué columna de la tabla documents almacena el embedding vectorial y de qué tipo es?
+P060|¿Qué columna almacena la representación para búsqueda BM25 y cómo se genera?
+P061|¿Cómo se pasa la clave de LiteLLM desde el ETL al proxy?
+P062|¿Por qué el frontend usa NEXT_PUBLIC_ como prefijo para la variable de la URL del API?
+P063|¿Cómo verifica el healthcheck de Ollama que los modelos están listos?
+P064|¿Qué función de RJusticia cumple la tabla application_control?
+P065|¿Qué ventaja tiene enviar chunks en lotes al API de embeddings en lugar de uno a uno?
+P066|¿Qué información devuelve el endpoint /api/v1/search/data_information?
+P067|¿Cuáles son los campos nullable en la respuesta de búsqueda de la API?
+P068|¿Por qué el backend usa lru_cache(maxsize=1) en get_application_control_data?
+P069|¿Cuál es la causa más probable si el contenedor de Ollama no pasa el healthcheck?
+P070|¿Cómo se depura un error de conexión del ETL al proxy LiteLLM?
+P071|¿Por qué la búsqueda puede no devolver resultados aunque haya documentos indexados?
+P072|¿Cómo se verifica que LiteLLM tiene modelos registrados correctamente?
+P073|¿Qué sucede si document_type en el CSV tiene un valor distinto de Ley, Sentencia o Auto?
+P074|¿Cómo se reinicia un servicio específico sin parar todos los demás?
+P075|¿Cómo se monitoriza en tiempo real qué está haciendo Ollama mientras descarga modelos?
+P076|¿Qué ocurre si se ejecuta el ETL con un modelo de 768 dimensiones después de haberlo ejecutado antes con un modelo de 1536 dimensiones?
+P077|¿Cómo se ejecuta el ETL con fragmentos de 300 caracteres y 50 de solapamiento usando OpenAI?
+P078|¿Qué hace el ETL si un chunk queda vacío después de extraer el texto del PDF?
+P079|¿Cómo se pueden añadir modelos al contenedor de Ollama mientras está en ejecución sin reiniciarlo?
+P080|¿Qué columna de la tabla documents identifica a qué fragmento del documento original corresponde cada registro?
+P081|¿Cuántos documentos máximos puede indexar RJusticia antes de que el rendimiento de búsqueda se degrade?
+P082|¿Existe un mecanismo de autenticación de usuarios en la interfaz web de RJusticia?
+P083|¿Cuál es la política de alta disponibilidad y failover de PostgreSQL en RJusticia?
+P084|¿Soporta RJusticia la indexación de documentos en inglés u otros idiomas distintos del español?
+P085|¿Cuál es el número máximo de usuarios concurrentes que puede gestionar el sistema?
+P086|¿Existe alguna funcionalidad de retroalimentación del usuario sobre la relevancia de los resultados (feedback loop)?
+P087|¿Cómo gestiona RJusticia la expiración y rotación de las API keys de OpenAI?
+P088|¿Existe un sistema de notificaciones o alertas cuando el índice BM25 está desactualizado?
+P089|¿Puede el sistema buscar en múltiples colecciones de documentos simultáneamente?
+P090|¿Cuál es la estrategia de backup y recuperación de los datos indexados?
+P091|¿Cuánto tiempo tarda el ETL en procesar un corpus de 1.000 documentos PDF?
+P092|¿Existe soporte para indexar documentos en formato Word (.docx) o Excel además de PDF?
+P093|¿Hay algún límite en el tamaño máximo de los PDF que puede procesar el ETL?
+P094|¿Existe un modo de búsqueda que permita buscar solo dentro de documentos en un rango de fechas?
+P095|¿Puede el sistema generar resúmenes automáticos de los documentos encontrados?
+P096|¿Existe una forma de exportar los resultados de búsqueda en formato CSV o Excel?
+P097|¿Cómo se configura RJusticia para funcionar detrás de un proxy inverso como Nginx?
+P098|¿Existe soporte para búsqueda por campos específicos (solo por document_name o solo por document_description)?
+P099|¿Cuál es el plan de migración para actualizar RJusticia a una versión futura de LiteLLM?
+P100|¿Puede RJusticia indexar documentos en tiempo real a medida que llegan, sin ejecutar el ETL manualmente?

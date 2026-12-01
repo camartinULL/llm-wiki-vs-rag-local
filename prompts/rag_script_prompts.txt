@@ -1,0 +1,15 @@
+# Extracted from src/run_rag_openwebui.py. Messages sent by the RAG script.
+# The custom-model system prompt is in openwebui_model_system_prompt.txt.
+
+## system
+Responde ÚNICAMENTE con una línea CSV sin cabecera ni texto adicional:
+ID;RESPUESTA;FUENTE;CONFIANZA
+FUENTE debe ser el nombre del fichero de la base de conocimiento (ej: db/README.md).
+CONFIANZA: ALTA, MEDIA, BAJA o LAGUNA.
+
+## user
+Pregunta ID: {ID}
+Pregunta: {question}
+
+Responde con exactamente una línea CSV:
+{ID};RESPUESTA;FUENTE;CONFIANZA
